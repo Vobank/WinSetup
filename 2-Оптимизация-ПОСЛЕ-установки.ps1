@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  ОПТИМИЗАТОР WINDOWS 11 (режим "по максимуму")
 #  Запускать ПОСЛЕ чистой установки, от администратора.
 #  Убирает рекламу/телеметрию/мусор, выжимает производительность.
@@ -54,7 +54,7 @@ $bloat = @(
  'Clipchamp.Clipchamp','Microsoft.BingNews','Microsoft.BingWeather','Microsoft.BingSearch',
  'Microsoft.GetHelp','Microsoft.Getstarted','Microsoft.WindowsMaps','Microsoft.People',
  'Microsoft.MicrosoftOfficeHub','Microsoft.Office.OneNote','Microsoft.MicrosoftSolitaireCollection',
- 'Microsoft.MicrosoftSticky Notes','Microsoft.Todos','Microsoft.WindowsFeedbackHub',
+ 'Microsoft.MicrosoftStickyNotes','Microsoft.Todos','Microsoft.WindowsFeedbackHub',
  'Microsoft.MixedReality.Portal','Microsoft.3DBuilder','Microsoft.Print3D','Microsoft.Microsoft3DViewer',
  'Microsoft.SkypeApp','Microsoft.Wallet','Microsoft.549981C3F5F10',   # Cortana
  'MicrosoftTeams','MSTeams','Microsoft.Windows.DevHome','Microsoft.OutlookForWindows',
