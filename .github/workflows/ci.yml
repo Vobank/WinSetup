@@ -17,6 +17,25 @@ jobs:
           [xml](Get-Content -Raw -Encoding UTF8 -LiteralPath autounattend.xml) | Out-Null
           Write-Host "autounattend.xml is well-formed"
 
+      - name: Scripts parse in Windows PowerShell 5.1 (what autounattend.xml and a double-click run)
+        shell: powershell
+        run: |
+          # 5.1 reads a .ps1 without a byte-order mark as ANSI: Cyrillic text breaks the parse and the 'д' answer.
+          $bad = 0
+          foreach ($f in Get-ChildItem -Recurse -Filter *.ps1) {
+            $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+            $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+            $ascii = -not ($bytes | Where-Object { $_ -gt 127 } | Select-Object -First 1)
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)
+            if ((-not $bom -and -not $ascii) -or $errs.Count -gt 0) {
+              Write-Host "::error file=$($f.Name)::no UTF-8 BOM: $(-not $bom -and -not $ascii); parse errors in PowerShell $($PSVersionTable.PSVersion): $($errs.Count)"
+              $bad++
+            }
+          }
+          if ($bad -gt 0) { exit 1 }
+          Write-Host "All scripts parse in PowerShell $($PSVersionTable.PSVersion)"
+
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |

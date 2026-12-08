@@ -9,7 +9,7 @@ repository actually do (checked against the code at the time of writing).
 | File | What it does |
 |---|---|
 | `1-Открыть-официальную-скачку.ps1` | Opens two web pages in the browser: `https://www.microsoft.com/software-download/windows11` and `https://rufus.ie`. Downloads and installs nothing. |
-| `optimize.ps1` | Re-launches itself elevated (UAC) if it is not already running as administrator. Starts a transcript in `%SystemDrive%\optimize-log.txt`. Tries to create a restore point (`Checkpoint-Computer`). Then changes settings, see the list below. Sets `$ErrorActionPreference = 'SilentlyContinue'`, so a step that fails does not stop the script and prints no error. |
+| `optimize.ps1` | Re-launches itself elevated (UAC) if it is not already running as administrator. Starts a transcript in `%SystemDrive%\optimize-log.txt`. Turns System Protection on for `C:` (`Enable-ComputerRestore`) and tries to create a restore point (`Checkpoint-Computer`). Then changes settings, see the list below. Sets `$ErrorActionPreference = 'SilentlyContinue'`, so a step that fails does not stop the script and prints no error. |
 | `2-Оптимизация-ПОСЛЕ-установки.ps1` | The same optimizer as `optimize.ps1`, meant to be started by hand: no transcript, comments, and `pause` at the end. The app list differs slightly (it also names a Sticky Notes package). |
 | `autounattend.xml` | A Windows setup answer file with only an `oobeSystem` pass and one `FirstLogonCommands` entry (see below). It contains no disk, partition, product key, account or locale settings. |
 | `3-Бэкап-данных.ps1` | Asks for a destination path and copies `Documents`, `Pictures`, `Music`, the desktop and, if you answer yes, `Videos` and `Downloads` from your user profile with `robocopy`. It does not delete or modify the source files. |
@@ -48,9 +48,9 @@ repository.
 3. If you use `autounattend.xml`: check what is on the drives `D:` to `G:` at the first logon (a removable drive
    containing `\Projects\WinSetup\optimize.ps1` would be run), and change the paths in the `CommandLine` if your layout
    differs. Put the answer file on your own installation media only.
-4. Run the optimizer on a machine you can restore. Make your own backup or a restore point first; the script's own
-   restore point attempt is silent if it fails (for example when System Protection is off, or when Windows declines a
-   second restore point within its time limit).
+4. Run the optimizer on a machine you can restore. Make your own backup or a restore point first; the script turns System
+   Protection on for `C:` itself, but its restore point attempt is silent if it fails (for example when Windows declines
+   a second restore point within its time limit).
 5. Back up with `3-Бэкап-данных.ps1` before reinstalling, and check that the destination drive is the one you meant.
 
 ## How to undo
