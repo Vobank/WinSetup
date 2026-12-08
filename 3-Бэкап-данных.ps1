@@ -17,6 +17,10 @@ try {
   if ($raw.StartsWith('\\?\') -or $raw.StartsWith('\\.\') -or $raw -match '^[A-Za-z]{2,}:') { throw 'unsupported path form' }
   $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($raw)
   $dstFull = [IO.Path]::GetFullPath($dstFull).TrimEnd('\')
+  # «//?/C:/...» превращается в «\\?\C:\...» только здесь; имя устройства (CON, NUL, COM1…) Windows не даст удалить
+  if ($dstFull.StartsWith('\\?\') -or $dstFull.StartsWith('\\.\')) { throw 'unsupported path form' }
+  $leaf = (Split-Path $dstFull -Leaf).Split('.')[0].Trim().ToUpperInvariant()
+  if ($leaf -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') { throw 'device name' }
   if ($dstFull -match '^[A-Za-z]:$') { $dstFull += '\' }   # корень диска остаётся «E:\», а не «E:» (текущая папка диска)
 } catch { $dstFull = $null }
 if (-not $dstFull -or -not (Test-Path -LiteralPath ([IO.Path]::GetPathRoot($dstFull + '\')))) {
