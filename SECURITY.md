@@ -50,8 +50,7 @@ repository.
    differs. Put the answer file on your own installation media only.
 4. Run the optimizer on a machine you can restore. Make your own backup or a restore point first; the script's own
    restore point attempt is silent if it fails (for example when System Protection is off, or when Windows declines a
-   second restore point within its time limit). The optimizer can be started after a clean install only if you are
-   fine with the changes above.
+   second restore point within its time limit).
 5. Back up with `3-Бэкап-данных.ps1` before reinstalling, and check that the destination drive is the one you meant.
 
 ## How to undo
