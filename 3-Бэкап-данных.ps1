@@ -10,8 +10,15 @@ $ErrorActionPreference = 'Continue'
 Write-Host "Подключи внешний диск/флешку." -ForegroundColor Cyan
 $dst = Read-Host "Введи путь назначения (например E:\Backup)"
 if ([string]::IsNullOrWhiteSpace($dst)) { Write-Host "Путь не задан. Выход."; exit }
-New-Item -ItemType Directory -Force -Path $dst | Out-Null
-$root = (Get-Item $dst).PSDrive.Name
+# Полный путь ДО создания папки: проверки ниже должны отказать раньше, чем что-то появится на диске.
+try {
+  $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dst.Trim().Trim('"'))
+  $dstFull = [IO.Path]::GetFullPath($dstFull).TrimEnd('\')
+} catch { $dstFull = $null }
+if (-not $dstFull -or -not (Test-Path -LiteralPath ([IO.Path]::GetPathRoot($dstFull + '\')))) {
+  Write-Host "Не могу найти диск или папку для пути: $dst" -ForegroundColor Red
+  pause; exit 1
+}
 
 # Настоящие папки пользователя: с OneDrive «Документы» и «Рабочий стол» живут не в %USERPROFILE%,
 # поэтому путь берём у Windows, а не склеиваем сами.
@@ -29,15 +36,24 @@ $folders = [ordered]@{
 }
 $desktop = Known 'Desktop' 'Desktop'
 
-# Папка назначения внутри копируемой (например Документы\Backup) — robocopy копировал бы копию в саму себя.
-$dstFull = (Resolve-Path $dst).Path.TrimEnd('\') + '\'
-foreach ($p in @($folders.Values) + $desktop) {
-  $pFull = $p.TrimEnd('\') + '\'
-  if ($dstFull.StartsWith($pFull, [StringComparison]::OrdinalIgnoreCase)) {
-    Write-Host "Папка назначения лежит внутри копируемой папки ($p). Выбери другой диск или папку." -ForegroundColor Red
+# Назначение внутри копируемой папки (например Документы\Backup) — robocopy копировал бы копию в саму себя;
+# «D:\» при Документах в D:\Documents — копировал бы папку в неё же. Ссылки (junction), короткие имена 8.3 и
+# сетевой путь к этому же диску (\\ПК\C$\...) не распознаются: выбирай внешний диск.
+$sources = [ordered]@{}
+foreach ($k in $folders.Keys) { $sources[$k] = $folders[$k] }
+$sources['Desktop'] = $desktop
+foreach ($name in $sources.Keys) {
+  $pFull = [IO.Path]::GetFullPath($sources[$name]).TrimEnd('\')
+  $inside = ($dstFull + '\').StartsWith($pFull + '\', [StringComparison]::OrdinalIgnoreCase)
+  $same = [string]::Equals((Join-Path $dstFull $name), $pFull, [StringComparison]::OrdinalIgnoreCase)
+  if ($inside -or $same) {
+    Write-Host "Папка назначения пересекается с копируемой папкой ($pFull). Выбери другой диск или папку." -ForegroundColor Red
     pause; exit 1
   }
 }
+New-Item -ItemType Directory -Force -Path $dstFull | Out-Null
+$dst = $dstFull
+$drive = (Get-Item -LiteralPath $dstFull).PSDrive
 if ($folders.Values + $desktop | Where-Object { $_ -like '*OneDrive*' }) {
   Write-Host "Часть папок в OneDrive: файлы «только в облаке» при копировании скачаются (нужны интернет и место на C:)." -ForegroundColor Yellow
 }
@@ -67,8 +83,10 @@ Write-Host "`n--- ОБЫЧНЫЕ ПАПКИ ---" -ForegroundColor Green
 foreach ($f in $copyFull) { Copy-Folder $f }
 
 Write-Host "`n--- КРУПНЫЕ ПАПКИ (проверь, что хватает места) ---" -ForegroundColor Yellow
-$free = [math]::Round((Get-PSDrive $root).Free/1GB,1)
-Write-Host "Свободно на $($root): $free ГБ" -ForegroundColor Yellow
+if ($drive -and $drive.Free) {
+  $free = [math]::Round($drive.Free/1GB,1)
+  Write-Host "Свободно на $($drive.Name): $free ГБ" -ForegroundColor Yellow
+}
 foreach ($f in $copyBig) {
   $ans = Read-Host "Копировать '$f'? (д/н)"
   if ($ans -match '^[дДdDyY]') { Copy-Folder $f }
