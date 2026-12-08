@@ -29,6 +29,19 @@ $folders = [ordered]@{
 }
 $desktop = Known 'Desktop' 'Desktop'
 
+# Папка назначения внутри копируемой (например Документы\Backup) — robocopy копировал бы копию в саму себя.
+$dstFull = (Resolve-Path $dst).Path.TrimEnd('\') + '\'
+foreach ($p in @($folders.Values) + $desktop) {
+  $pFull = $p.TrimEnd('\') + '\'
+  if ($dstFull.StartsWith($pFull, [StringComparison]::OrdinalIgnoreCase)) {
+    Write-Host "Папка назначения лежит внутри копируемой папки ($p). Выбери другой диск или папку." -ForegroundColor Red
+    pause; exit 1
+  }
+}
+if ($folders.Values + $desktop | Where-Object { $_ -like '*OneDrive*' }) {
+  Write-Host "Часть папок в OneDrive: файлы «только в облаке» при копировании скачаются (нужны интернет и место на C:)." -ForegroundColor Yellow
+}
+
 # что копируем целиком / что — по вопросу (крупное, с мусором)
 $copyFull = @('Documents','Pictures','Music')
 $copyBig  = @('Videos','Downloads')
