@@ -14,9 +14,16 @@ if ([string]::IsNullOrWhiteSpace($dst)) { Write-Host "Путь не задан. 
 try {
   $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dst.Trim().Trim('"'))
   $dstFull = [IO.Path]::GetFullPath($dstFull).TrimEnd('\')
+  if ($dstFull -match '^[A-Za-z]:$') { $dstFull += '\' }   # корень диска остаётся «E:\», а не «E:» (текущая папка диска)
 } catch { $dstFull = $null }
 if (-not $dstFull -or -not (Test-Path -LiteralPath ([IO.Path]::GetPathRoot($dstFull + '\')))) {
   Write-Host "Не могу найти диск или папку для пути: $dst" -ForegroundColor Red
+  pause; exit 1
+}
+# Бэкап делают перед переустановкой: системный диск будут форматировать, копия на нём пропадёт вместе с ним.
+$sysDrive = $env:SystemDrive.TrimEnd('\')
+if ([IO.Path]::GetPathRoot($dstFull).TrimEnd('\') -ieq $sysDrive) {
+  Write-Host "Путь на системном диске $sysDrive — его будут форматировать. Выбери флешку или внешний диск." -ForegroundColor Red
   pause; exit 1
 }
 
@@ -51,7 +58,8 @@ foreach ($name in $sources.Keys) {
     pause; exit 1
   }
 }
-New-Item -ItemType Directory -Force -Path $dstFull | Out-Null
+try { New-Item -ItemType Directory -Force -Path $dstFull -ErrorAction Stop | Out-Null }
+catch { Write-Host "Не могу создать папку ${dstFull}: $($_.Exception.Message)" -ForegroundColor Red; pause; exit 1 }
 $dst = $dstFull
 $drive = (Get-Item -LiteralPath $dstFull).PSDrive
 if ($folders.Values + $desktop | Where-Object { $_ -like '*OneDrive*' }) {
@@ -72,9 +80,9 @@ function Invoke-Copy($from, $to, $label) {
 
 function Copy-Folder($name) {
   $from = $folders[$name]
-  if (-not (Test-Path $from)) { Write-Host "  нет папки: $from" -ForegroundColor DarkGray; return }
+  if (-not (Test-Path -LiteralPath $from)) { Write-Host "  нет папки: $from" -ForegroundColor DarkGray; return }
   $to = Join-Path $dst $name
-  $size = [math]::Round((Get-ChildItem $from -Recurse -File -EA SilentlyContinue | Measure-Object Length -Sum).Sum/1GB,2)
+  $size = [math]::Round((Get-ChildItem -LiteralPath $from -Recurse -File -EA SilentlyContinue | Measure-Object Length -Sum).Sum/1GB,2)
   Write-Host ("Копирую {0} ({1} ГБ) из {2}..." -f $name,$size,$from) -ForegroundColor Cyan
   Invoke-Copy $from $to $name
 }
@@ -94,11 +102,12 @@ foreach ($f in $copyBig) {
 
 Write-Host "`n--- РАБОЧИЙ СТОЛ ---" -ForegroundColor Green
 $deskTo = Join-Path $dst 'Desktop'
-New-Item -ItemType Directory -Force -Path $deskTo | Out-Null
+try { New-Item -ItemType Directory -Force -Path $deskTo -ErrorAction Stop | Out-Null }
+catch { $problems.Add("Desktop: $($_.Exception.Message)") }
 # что пропустить на рабочем столе (части имён; допиши своё)
 $skip = @()
-if (Test-Path $desktop) {
-  Get-ChildItem $desktop | Where-Object {
+if (Test-Path -LiteralPath $desktop) {
+  Get-ChildItem -LiteralPath $desktop | Where-Object {
     $n = $_.Name
     -not ($skip | Where-Object { $n -like "*$_*" })
   } | ForEach-Object {
@@ -106,7 +115,7 @@ if (Test-Path $desktop) {
     if ($_.PSIsContainer) { Invoke-Copy $_.FullName (Join-Path $deskTo $_.Name) "Desktop\$($_.Name)" }
     else {
       $item = $_
-      try { Copy-Item $item.FullName $deskTo -Force -ErrorAction Stop }
+      try { Copy-Item -LiteralPath $item.FullName -Destination $deskTo -Force -ErrorAction Stop }
       catch { $problems.Add("Desktop\$($item.Name): $($_.Exception.Message)") }
     }
   }
