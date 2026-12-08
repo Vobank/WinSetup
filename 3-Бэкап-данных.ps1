@@ -12,7 +12,10 @@ $dst = Read-Host "Введи путь назначения (например E:\
 if ([string]::IsNullOrWhiteSpace($dst)) { Write-Host "Путь не задан. Выход."; exit }
 # Полный путь ДО создания папки: проверки ниже должны отказать раньше, чем что-то появится на диске.
 try {
-  $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dst.Trim().Trim('"'))
+  $raw = $dst.Trim().Trim('"')
+  # \\?\C:\... и \\.\... обходят проверки ниже, HKLM:\... — не папка на диске
+  if ($raw.StartsWith('\\?\') -or $raw.StartsWith('\\.\') -or $raw -match '^[A-Za-z]{2,}:') { throw 'unsupported path form' }
+  $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($raw)
   $dstFull = [IO.Path]::GetFullPath($dstFull).TrimEnd('\')
   if ($dstFull -match '^[A-Za-z]:$') { $dstFull += '\' }   # корень диска остаётся «E:\», а не «E:» (текущая папка диска)
 } catch { $dstFull = $null }
@@ -60,6 +63,9 @@ foreach ($name in $sources.Keys) {
 }
 try { New-Item -ItemType Directory -Force -Path $dstFull -ErrorAction Stop | Out-Null }
 catch { Write-Host "Не могу создать папку ${dstFull}: $($_.Exception.Message)" -ForegroundColor Red; pause; exit 1 }
+if (-not (Test-Path -LiteralPath $dstFull -PathType Container)) {   # New-Item -Force молчит, если там файл
+  Write-Host "Не могу создать папку ${dstFull}: на этом месте файл или нет доступа." -ForegroundColor Red; pause; exit 1
+}
 $dst = $dstFull
 $drive = (Get-Item -LiteralPath $dstFull).PSDrive
 if ($folders.Values + $desktop | Where-Object { $_ -like '*OneDrive*' }) {
